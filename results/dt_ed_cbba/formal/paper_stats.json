@@ -1,0 +1,48 @@
+{
+ "source": {
+  "trials": "results/dt_ed_cbba/formal/trials.csv",
+  "sha256": "33b09186b92a26b09c724d35139d417ffd768f136aa35812930f2d4eed52b5a0",
+  "rows": 7200
+ },
+ "table1": {
+  "condition": {
+   "size": 24,
+   "topology": "threshold",
+   "loss": 0.3
+  },
+  "rows": [
+   {
+    "method": "standard",
+    "label": "Standard CBBA",
+    "runs": 50,
+    "valid": 50,
+    "link_mb": 11.310152,
+    "sender_mb": 2.2379
+   },
+   {
+    "method": "ed",
+    "label": "ED-CBBA",
+    "runs": 50,
+    "valid": 17,
+    "link_mb": 1.19949494,
+    "sender_mb": 0.23496004
+   },
+   {
+    "method": "refresh",
+    "label": "Refresh/5",
+    "runs": 50,
+    "valid": 50,
+    "link_mb": 3.2630917200000003,
+    "sender_mb": 0.64698662
+   },
+   {
+    "method": "dt",
+    "label": "DT-ED-CBBA",
+    "runs": 50,
+    "valid": 49,
+    "link_mb": 1.38395264,
+    "sender_mb": 0.33271756
+   }
+  ]
+ }
+}
