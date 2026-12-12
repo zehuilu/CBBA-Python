@@ -2,8 +2,8 @@
 
 Reads trials.csv in a fixed-horizon results directory (normally
 results/dt_ed_cbba/formal) and writes a JSON file that the paper's tables and
-figures read: Table I, and the data behind Figs. 2-4 (validity grid, link bytes
-against loss, link bytes by message type). test/dt_ed_cbba_paper_figures.py
+figures read: Table I, the data behind Figs. 2-4 (validity grid, link bytes
+against loss, link bytes by message type) and the values quoted in the prose. test/dt_ed_cbba_paper_figures.py
 draws the figures from the same data. Values are stored unrounded; the paper rounds them when it
 typesets them.
 
@@ -13,11 +13,17 @@ Defaults: RESULTS_DIR = results/dt_ed_cbba/formal, OUT_JSON = RESULTS_DIR/paper_
 
 import csv
 import hashlib
+import importlib.util
 import json
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location(
+    "analyse_dt_ed_cbba", ROOT / "test" / "analyse_dt_ed_cbba.py")
+analyse = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(analyse)
 METHODS = (("standard", "Standard CBBA"), ("ed", "ED-CBBA"),
            ("refresh", "Refresh/5"), ("dt", "DT-ED-CBBA"))
 HEADLINE = dict(size=24, topology="threshold", loss=0.3)
@@ -124,6 +130,77 @@ def composition(rows):
     return dict(size=FIG_SIZE, topology="threshold", panels=panels)
 
 
+def _mean(group, field):
+    return sum(float(r[field]) for r in group) / len(group)
+
+
+def prose(rows):
+    """Values quoted in the text of the paper, unrounded. The paper's macros round them.
+
+    Paired bootstrap intervals come from analyse_dt_ed_cbba.paired_headline, with its
+    seed, so they match headline.json.
+    """
+    by_cell = cells(rows)
+    str_groups = defaultdict(list)
+    for r in rows:
+        str_groups[r["size"], r["topology"], r["loss"], r["method"]].append(r)
+    boot = analyse.paired_headline(str_groups)
+
+    def cell(topology, loss, method):
+        return by_cell[HEADLINE["size"], topology, loss, method]
+
+    def valid(topology, loss, method):
+        group = cell(topology, loss, method)
+        return dict(valid=sum(int(r["valid"]) for r in group), runs=len(group))
+
+    head = {m: cell(HEADLINE["topology"], HEADLINE["loss"], m) for m, _ in METHODS}
+    comp = {p["loss"]: next(b for b in p["bars"] if b["method"] == "dt")
+            for p in composition(rows)["panels"]}
+    severe = 0.6
+    sparse_severe = {m: cell("threshold", severe, m) for m in ("refresh", "dt")}
+    full = [valid("full", x, m) for x in losses(rows) for m, _ in METHODS]
+    head_valid = {m: valid(HEADLINE["topology"], HEADLINE["loss"], m) for m, _ in METHODS}
+    sparse_valid = {str(x): {m: valid("threshold", x, m) for m in ("refresh", "dt")}
+                    for x in (0.4, severe)}
+
+    def control_mb(bar):
+        return bar["digest_mb"] + bar["request_mb"] + bar["repair_mb"]
+
+    return dict(
+        method_runs=len(rows),
+        # Headline cell: 24 robots, sparse graph, 30% loss.
+        headline_valid=head_valid,
+        dt_extra_valid_vs_ed=head_valid["dt"]["valid"] - head_valid["ed"]["valid"],
+        dt_fewer_valid_than_refresh=head_valid["refresh"]["valid"] - head_valid["dt"]["valid"],
+        dt_minus_ed_valid=boot["dt_minus_ed_valid"],
+        dt_minus_refresh_valid=boot["dt_minus_refresh_valid"],
+        dt_link_saving_vs_refresh=boot["dt_relative_to_refresh_link_byte_saving"],
+        dt_link_saving_vs_ed=boot["dt_relative_to_ed_link_byte_saving"],
+        dt_sender_saving_vs_refresh=1 - _mean(head["dt"], "sender_bytes")
+        / _mean(head["refresh"], "sender_bytes"),
+        dt_link_share_of_refresh=_mean(head["dt"], "link_bytes") / _mean(head["refresh"], "link_bytes"),
+        headline_mean_assigned={m: _mean(g, "assigned") for m, g in head.items()},
+        headline_mean_score={m: _mean(g, "score") for m, g in head.items()},
+        # Validity on the 24-robot graphs (Fig. 2).
+        sparse_valid=sparse_valid,
+        full_min_valid=dict(valid=min(v["valid"] for v in full), runs=max(v["runs"] for v in full)),
+        # Severe loss on the sparse graph: validity gap (fraction of runs) and byte saving.
+        severe_refresh_minus_dt_valid=(sparse_valid[str(severe)]["refresh"]["valid"]
+                                       - sparse_valid[str(severe)]["dt"]["valid"])
+        / sparse_valid[str(severe)]["dt"]["runs"],
+        severe_dt_link_saving_vs_refresh=1 - _mean(sparse_severe["dt"], "link_bytes")
+        / _mean(sparse_severe["refresh"], "link_bytes"),
+        # DT-ED-CBBA traffic by message type (Fig. 4).
+        dt_composition={str(x): dict(state_mb=b["state_mb"], control_mb=control_mb(b),
+                                     digest_mb=b["digest_mb"], repair_mb=b["repair_mb"],
+                                     request_repair_mb=b["request_mb"] + b["repair_mb"],
+                                     retries=b["retries"])
+                        for x, b in comp.items()},
+        dt_request_repair_ratio_severe_to_headline=(comp[severe]["request_mb"] + comp[severe]["repair_mb"])
+        / (comp[HEADLINE["loss"]]["request_mb"] + comp[HEADLINE["loss"]]["repair_mb"]),
+    )
+
+
 def compute(results_dir):
     trials = Path(results_dir) / "trials.csv"
     rows = list(csv.DictReader(trials.open(newline="")))
@@ -138,7 +215,8 @@ def compute(results_dir):
                 table1=table1(rows),
                 fig2_validity=validity(rows),
                 fig3_link_bytes=link_bytes(rows),
-                fig4_composition=composition(rows))
+                fig4_composition=composition(rows),
+                prose=prose(rows))
 
 
 def main(argv):

@@ -693,5 +693,117 @@
     ]
    }
   ]
+ },
+ "prose": {
+  "method_runs": 7200,
+  "headline_valid": {
+   "standard": {
+    "valid": 50,
+    "runs": 50
+   },
+   "ed": {
+    "valid": 17,
+    "runs": 50
+   },
+   "refresh": {
+    "valid": 50,
+    "runs": 50
+   },
+   "dt": {
+    "valid": 49,
+    "runs": 50
+   }
+  },
+  "dt_extra_valid_vs_ed": 32,
+  "dt_fewer_valid_than_refresh": 1,
+  "dt_minus_ed_valid": {
+   "mean": 0.64,
+   "paired_bootstrap_95": [
+    0.5,
+    0.78
+   ]
+  },
+  "dt_minus_refresh_valid": {
+   "mean": -0.02,
+   "paired_bootstrap_95": [
+    -0.06,
+    0.0
+   ]
+  },
+  "dt_link_saving_vs_refresh": {
+   "fraction": 0.575876880347084,
+   "paired_bootstrap_95": [
+    0.5564352340189069,
+    0.5945402518443611
+   ]
+  },
+  "dt_link_saving_vs_ed": {
+   "fraction": -0.1537794732172859,
+   "paired_bootstrap_95": [
+    -0.17802831453891643,
+    -0.13480719459919463
+   ]
+  },
+  "dt_sender_saving_vs_refresh": 0.48574274998144473,
+  "dt_link_share_of_refresh": 0.4241231196529161,
+  "headline_mean_assigned": {
+   "standard": 72.0,
+   "ed": 72.0,
+   "refresh": 72.0,
+   "dt": 72.0
+  },
+  "headline_mean_score": {
+   "standard": 5561.644573290824,
+   "ed": 5551.702447629707,
+   "refresh": 5561.644573290824,
+   "dt": 5561.644573290824
+  },
+  "sparse_valid": {
+   "0.4": {
+    "refresh": {
+     "valid": 50,
+     "runs": 50
+    },
+    "dt": {
+     "valid": 45,
+     "runs": 50
+    }
+   },
+   "0.6": {
+    "refresh": {
+     "valid": 45,
+     "runs": 50
+    },
+    "dt": {
+     "valid": 17,
+     "runs": 50
+    }
+   }
+  },
+  "full_min_valid": {
+   "valid": 50,
+   "runs": 50
+  },
+  "severe_refresh_minus_dt_valid": 0.56,
+  "severe_dt_link_saving_vs_refresh": 0.4962642536653088,
+  "dt_composition": {
+   "0.3": {
+    "state_mb": 1.23469808,
+    "control_mb": 0.14925455999999998,
+    "digest_mb": 0.07671839999999999,
+    "repair_mb": 0.06881988,
+    "request_repair_mb": 0.07253616,
+    "retries": 51.58
+   },
+   "0.6": {
+    "state_mb": 1.51147766,
+    "control_mb": 0.24954755999999997,
+    "digest_mb": 0.07671839999999999,
+    "repair_mb": 0.15803952,
+    "request_repair_mb": 0.17282915999999998,
+    "retries": 330.44
+   }
+  },
+  "dt_request_repair_ratio_severe_to_headline": 2.382662109491321
  }
 }
