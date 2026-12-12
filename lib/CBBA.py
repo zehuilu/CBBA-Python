@@ -220,7 +220,6 @@ class CBBA(object):
         iter_prev = 0
         done_flag = False
         # Last round in which any robot's winner or winning-bid list changed.
-        last_change_round = 0
 
         # Convergence bookkeeping (does not change the algorithm): the last round in
         # which any agent's winner or winning-bid list changed. Rounds after it are
@@ -288,6 +287,7 @@ class CBBA(object):
         # The allocation has settled once the round after the last change has
         # shared that change. Later rounds only satisfy the quiet stopping rule.
         # A run cut off by round_budget while still changing has not settled.
+        last_change_round = self.last_change_round
         self.allocation_settled = last_change_round < self.iterations
         self.settled_round = (min(last_change_round + 1, self.iterations)
                               if last_change_round else 0)
@@ -525,14 +525,19 @@ class CBBA(object):
         # receiver = i
         # task     = j
 
-        for k in senders:
+        repair_links = self.repair_links(iter_idx, old_z, old_y) if hasattr(self, "repair_links") else set()
+        for k in sorted(set(senders) | {sender for sender, _ in repair_links}):
             for i in range(self.num_agents):
                 if self.graph[k][i] == 1:
-                    self.total_packet_attempts += 1
-                    if not delivery[k][i]:
-                        self.total_packets_dropped += 1
+                    normal = k in senders
+                    if normal:
+                        self.total_packet_attempts += 1
+                        if delivery[k][i]:
+                            self.total_packets_delivered += 1
+                        else:
+                            self.total_packets_dropped += 1
+                    if not (normal and delivery[k][i]) and (k, i) not in repair_links:
                         continue
-                    self.total_packets_delivered += 1
                     for j in range(self.num_tasks):
                         # Implement table for each task
 

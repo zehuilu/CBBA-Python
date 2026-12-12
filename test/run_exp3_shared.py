@@ -213,7 +213,7 @@ def pick_range(agents, comms):
 
 # ---------------------------------------------------------------- auctions
 def auction(config, agents, tasks, world, participant_ids, task_ids, event_triggered,
-            owner=None, affected_ids=(), radius=None, comm_range=None, **solver_options):
+            owner=None, affected_ids=(), radius=None, comm_range=None, solver_factory=CBBA, **solver_options):
     """One CBBA/ED-CBBA auction over a subset; returns paths/times keyed by real IDs.
     solver_options pass through to CBBA.solve (e.g. packet_loss_probability)."""
     exp = config["EXPERIMENT"]
@@ -238,7 +238,7 @@ def auction(config, agents, tasks, world, participant_ids, task_ids, event_trigg
     graph = None
     if comm_range is not None:
         graph = adjacency([(a.x, a.y) for a in local_agents], comm_range)
-    solver = CBBA(config)
+    solver = solver_factory(config)
     wall0, cpu0 = time.perf_counter(), time.process_time()
     paths, times = solver.solve(
         local_agents, local_tasks, world, max_depth=int(exp["MAX_DEPTH"]),
