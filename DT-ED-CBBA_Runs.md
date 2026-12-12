@@ -60,4 +60,32 @@ Use fresh output directories. The runner writes mission inputs and trial rows as
 
 The solver keeps the existing draw stream for ordinary state messages and draws control deliveries independently by class and directed link. If ordinary and repair state both arrive from one sender in a round, consensus applies their identical round-start snapshot once and the ledger charges both transmissions. Only an ordinary broadcast updates the ordinary ED send history. Byte counts use the proposal's application-layer sizing model. The transport is an in-process simulation with one episode per solve and no delayed packet delivery or replay.
 
-Current exports cover final consistency, path ownership and bid agreement, schedule validation, coverage, score, communication counts and byte totals. The analysis script gives cell summaries and paired headline comparisons. Sensitivity sweeps, a round-by-round validity trace, wire serialization and paper figures are follow-on work.
+Current exports cover final consistency, path ownership and bid agreement, schedule validation, coverage, score, communication counts and byte totals. The analysis script gives cell summaries and paired headline comparisons. Sensitivity sweeps, a round-by-round validity trace, and wire serialization are follow-on work.
+
+## Paper statistics and figures
+
+Two scripts turn the committed formal trials into the numbers and figures of
+the DT-ED-CBBA paper. Neither reruns any trials. They need Matplotlib.
+
+```powershell
+python test/dt_ed_cbba_paper_stats.py     # -> results/dt_ed_cbba/formal/paper_stats.json
+python test/dt_ed_cbba_paper_figures.py   # -> results/dt_ed_cbba/formal/figures/fig{2,3,4}_*.pdf
+```
+
+Both take optional arguments `RESULTS_DIR OUT`. To write the figures straight
+into the report repository, run
+`python test/dt_ed_cbba_paper_figures.py results/dt_ed_cbba/formal ../coursework/report_2/figures`.
+The figure PDFs are not committed here. The paper repository keeps the rendered copies.
+
+| Figure | Contents | Parameters |
+|---|---|---|
+| Fig. 2 | Valid runs at round 100 (% of 50) against loss | Each panel is one team size (6, 12 and 24 robots before failure) and topology (minimum connected range, fully connected). All four methods are shown. |
+| Fig. 3 | Mean modeled directed link-attempt bytes (decimal MB, log scale) against loss | 24 robots, both topologies, all four methods |
+| Fig. 4 | Mean link-attempt bytes split into full state, digests, repair requests and repair responses. Each bar is labelled with its valid runs. | 24 robots, minimum connected range, 30% and 60% loss. ED, Refresh/5 and DT-ED are shown. |
+
+The split uses the byte model of the runner: ordinary state is
+`17 + 12T + 4N_s` bytes (T = 3N tasks, N_s = N - 1 survivors), a digest 33
+bytes, a request 37 bytes and a repair response state + 4 bytes. The stats
+script checks that the four parts add up to `link_bytes` in every run.
+`test/test_dt_ed_cbba_paper_stats.py` checks Table I and the figure data
+against the draft. It also checks that the figure script writes all three PDFs.
