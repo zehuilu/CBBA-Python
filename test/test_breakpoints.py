@@ -3,9 +3,9 @@
 import copy
 import unittest
 
-from CBBA import CBBA
 from test.run_breakpoints import CONFIG_PATH, SWEEPS, capacity_bound, n_groups, run_job
 from test.run_exp3_shared import auction, build_mission, load_config
+from CBBA import CBBA  # after the run_* imports, which put lib/ on sys.path
 
 
 def warm_state(solver):
