@@ -87,5 +87,11 @@ The split uses the byte model of the runner: ordinary state is
 `17 + 12T + 4N_s` bytes (T = 3N tasks, N_s = N - 1 survivors), a digest 33
 bytes, a request 37 bytes and a repair response state + 4 bytes. The stats
 script checks that the four parts add up to `link_bytes` in every run.
-`test/test_dt_ed_cbba_paper_stats.py` checks Table I and the figure data
-against the draft. It also checks that the figure script writes all three PDFs.
+The `prose` section of `paper_stats.json` holds the values the paper quotes in
+its text, unrounded. Its paired bootstrap intervals come from
+`paired_headline` in `test/analyse_dt_ed_cbba.py`, with the same seed, so they
+equal `headline.json`. The paper repository rounds them into LaTeX macros.
+
+`test/test_dt_ed_cbba_paper_stats.py` checks Table I, the figure data and each
+prose value, rounded as the paper prints it, against the draft. It also checks
+that the figure script writes all three PDFs.

@@ -19,6 +19,38 @@ def wilson(successes, total):
     return max(0, center - width), min(1, center + width)
 
 
+BOOTSTRAP_SEED = 20261207
+
+
+def paired_headline(groups):
+    """Paired bootstrap of DT-ED-CBBA against ED-CBBA and refresh at the headline cell.
+
+    groups maps (size, topology, loss, method), all as CSV strings, to trial rows.
+    """
+    headline = {}
+    rng = np.random.default_rng(BOOTSTRAP_SEED)
+    dt = {r["seed"]: r for r in groups.get(("24", "threshold", "0.3", "dt"), [])}
+    for baseline in ("ed", "refresh"):
+        other = {r["seed"]: r for r in groups.get(("24", "threshold", "0.3", baseline), [])}
+        if not dt or set(dt) != set(other) or any(r["error"] for r in [*dt.values(), *other.values()]):
+            continue
+        indices = rng.integers(len(dt), size=(10000, len(dt)))
+        for metric in ("valid", "link_bytes", "assigned", "score"):
+            diff = np.array([float(dt[s][metric]) - float(other[s][metric]) for s in sorted(dt)])
+            headline[f"dt_minus_{baseline}_{metric}"] = {
+                "mean": float(diff.mean()),
+                "paired_bootstrap_95": np.percentile(diff[indices].mean(axis=1), [2.5, 97.5]).tolist(),
+            }
+        dt_bytes = np.array([float(dt[s]["link_bytes"]) for s in sorted(dt)])
+        other_bytes = np.array([float(other[s]["link_bytes"]) for s in sorted(dt)])
+        savings = 1 - dt_bytes[indices].mean(axis=1) / other_bytes[indices].mean(axis=1)
+        headline[f"dt_relative_to_{baseline}_link_byte_saving"] = {
+            "fraction": float(1 - dt_bytes.mean() / other_bytes.mean()),
+            "paired_bootstrap_95": np.percentile(savings, [2.5, 97.5]).tolist(),
+        }
+    return headline
+
+
 def main(root):
     rows = list(csv.DictReader((root / "trials.csv").open(newline="")))
     groups = defaultdict(list)
@@ -38,27 +70,7 @@ def main(root):
         writer = csv.DictWriter(file, fieldnames=list(summary[0]))
         writer.writeheader()
         writer.writerows(summary)
-    headline = {}
-    rng = np.random.default_rng(20261207)
-    dt = {r["seed"]: r for r in groups["24", "threshold", "0.3", "dt"]}
-    for baseline in ("ed", "refresh"):
-        other = {r["seed"]: r for r in groups["24", "threshold", "0.3", baseline]}
-        if not dt or set(dt) != set(other) or any(r["error"] for r in [*dt.values(), *other.values()]):
-            continue
-        indices = rng.integers(len(dt), size=(10000, len(dt)))
-        for metric in ("valid", "link_bytes", "assigned", "score"):
-            diff = np.array([float(dt[s][metric]) - float(other[s][metric]) for s in sorted(dt)])
-            headline[f"dt_minus_{baseline}_{metric}"] = {
-                "mean": float(diff.mean()),
-                "paired_bootstrap_95": np.percentile(diff[indices].mean(axis=1), [2.5, 97.5]).tolist(),
-            }
-        dt_bytes = np.array([float(dt[s]["link_bytes"]) for s in sorted(dt)])
-        other_bytes = np.array([float(other[s]["link_bytes"]) for s in sorted(dt)])
-        savings = 1 - dt_bytes[indices].mean(axis=1) / other_bytes[indices].mean(axis=1)
-        headline[f"dt_relative_to_{baseline}_link_byte_saving"] = {
-            "fraction": float(1 - dt_bytes.mean() / other_bytes.mean()),
-            "paired_bootstrap_95": np.percentile(savings, [2.5, 97.5]).tolist(),
-        }
+    headline = paired_headline(groups)
     (root / "headline.json").write_text(json.dumps(headline, indent=2))
     print(json.dumps(headline, indent=2))
 
