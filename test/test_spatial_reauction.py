@@ -39,6 +39,21 @@ class SpatialReauctionTest(unittest.TestCase):
                 if result["scope"] == "local":
                     self.assertLess(result["participants"], 11)
 
+    def test_every_method_reports_broadcasts_until_settled(self):
+        for radius, event_triggered in ((20, True), (60, True),
+                                        (None, True), (None, False)):
+            with self.subTest(radius=radius, event_triggered=event_triggered):
+                result = run_trial(seed=7, radius=radius,
+                                   event_triggered=event_triggered)
+                self.assertGreater(result["broadcasts_settled"], 0)
+                self.assertLessEqual(result["broadcasts_settled"],
+                                     result["broadcasts"])
+
+    def test_standard_cbba_broadcasts_less_once_idle_rounds_are_excluded(self):
+        # Standard CBBA keeps broadcasting in the idle rounds before it stops.
+        result = run_trial(seed=7, radius=None, event_triggered=False)
+        self.assertLess(result["broadcasts_settled"], result["broadcasts"])
+
 
 if __name__ == "__main__":
     unittest.main()

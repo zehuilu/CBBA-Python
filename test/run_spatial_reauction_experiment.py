@@ -81,11 +81,13 @@ def bid_for_scope(config, agents, tasks, world, owner, participant_ids, task_ids
         agent_task_eligibility=eligibility)
     mapped_paths = {agent_id: path for agent_id, path in zip(participant_ids, paths)}
     mapped_times = {agent_id: row for agent_id, row in zip(participant_ids, times)}
-    return mapped_paths, mapped_times, solver.total_broadcasts
+    return mapped_paths, mapped_times, (solver.total_broadcasts,
+                                        solver.broadcasts_until_settled)
 
 
 def schedule_result(config, agents, tasks, owner, failed_id, paths, times,
-                    scope, reason, radius, broadcasts, participants, task_count, seed,
+                    scope, reason, radius, broadcasts, broadcasts_settled,
+                    participants, task_count, seed,
                     event_triggered=True):
     task_by_id = {task.task_id: task for task in tasks}
     assigned = [task_id for path in paths.values() for task_id in path]
@@ -120,6 +122,7 @@ def schedule_result(config, agents, tasks, owner, failed_id, paths, times,
                 failed_agent=failed_id, affected_tasks=sum(value == failed_id for value in owner.values()),
                 scope=scope, fallback_reason=reason, participants=participants,
                 auction_tasks=task_count, broadcasts=broadcasts,
+                broadcasts_settled=broadcasts_settled,
                 assigned_tasks=len(assigned), true_score=round(true_score, 3),
                 changed_owners=handoffs)
 
@@ -131,7 +134,7 @@ def run_trial(seed, radius, event_triggered=True):
     task_by_id = {task.task_id: task for task in tasks}
     agent_by_id = {agent.agent_id: agent for agent in agents}
     reason = ""
-    attempted_broadcasts = 0
+    attempted_broadcasts = attempted_settled = 0
 
     if radius is not None:
         if len(affected) > MAX_LOCAL_AFFECTED:
@@ -152,10 +155,11 @@ def run_trial(seed, radius, event_triggered=True):
                                        for agent_id in eligible})
                 scoped_tasks = affected | {task_id for task_id, agent_id in owner.items()
                                            if agent_id in participants}
-                local_paths, local_times, local_broadcasts = bid_for_scope(
+                local_paths, local_times, (local_broadcasts, local_settled) = bid_for_scope(
                     config, agents, tasks, world, owner, participants, scoped_tasks,
                     affected_ids=affected, radius=radius)
                 attempted_broadcasts += local_broadcasts
+                attempted_settled += local_settled
                 assigned_local = {task_id for path in local_paths.values() for task_id in path}
                 if assigned_local != scoped_tasks:
                     reason = "local_capacity_or_schedule_infeasible"
@@ -168,15 +172,16 @@ def run_trial(seed, radius, event_triggered=True):
                     final_times.update(local_times)
                     return schedule_result(
                         config, agents, tasks, owner, failed_id, final_paths, final_times,
-                        "local", "", radius, local_broadcasts,
+                        "local", "", radius, local_broadcasts, local_settled,
                         len(participants), len(scoped_tasks), seed)
 
-    global_paths, global_times, global_broadcasts = bid_for_scope(
+    global_paths, global_times, (global_broadcasts, global_settled) = bid_for_scope(
         config, agents, tasks, world, owner, active_ids,
         {task.task_id for task in tasks}, event_triggered=event_triggered)
     return schedule_result(
         config, agents, tasks, owner, failed_id, global_paths, global_times,
         "global", reason, radius, global_broadcasts + attempted_broadcasts,
+        global_settled + attempted_settled,
         len(active_ids), len(tasks), seed, event_triggered=event_triggered)
 
 
@@ -195,6 +200,8 @@ def write_results(rows):
                             local=sum(row["scope"] == "local" for row in sample),
                             global_count=sum(row["scope"] == "global" for row in sample),
                             broadcasts=statistics.mean(row["broadcasts"] for row in sample),
+                            broadcasts_settled=statistics.mean(
+                                row["broadcasts_settled"] for row in sample),
                             complete=sum(row["assigned_tasks"] == 24 for row in sample),
                             score=statistics.mean(row["true_score"] for row in sample),
                             handoffs=statistics.mean(row["changed_owners"] for row in sample)))
@@ -216,18 +223,27 @@ def write_results(rows):
              "参与同一拍卖的机器人在本实验中假定能直接通信。",
              "广播次数只统计故障后的拍卖，不含初始拍卖；一次机器人广播记为 1 次。",
              "若先尝试局部拍卖再升级全局，两次拍卖的广播都会计入。",
+             "“至稳定”只计到稳定轮（最后一次改变分配的信息被发出的共识轮）为止；",
+             "“总计”还包括求解器停止前的空闲轮。空闲轮中传统 CBBA 仍全员广播，",
+             "ED-CBBA 则无人广播，因此总计会夸大 ED-CBBA 的节省。",
              "真实分数按任务原价值和计划开始时间重算，不含原持有者奖励。", "",
-             "| R / 方法 | 试验数 | 局部成功 | 升级全局 | 平均广播 | 相比全局ED节省 | 全部24任务分配 | 平均真实分数 | 平均换手任务 |",
-             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+             "| R / 方法 | 试验数 | 局部成功 | 升级全局 | 平均广播（至稳定） | 相比全局ED节省（至稳定） "
+             "| 平均广播（总计） | 相比全局ED节省（总计） | 全部24任务分配 | 平均真实分数 | 平均换手任务 |",
+             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for item in summary:
+        local = isinstance(item["radius"], int)
         saving = (f"{100 * (1 - item['broadcasts'] / global_ed['broadcasts']):.1f}%"
-                  if isinstance(item["radius"], int) else "—")
+                  if local else "—")
+        saving_settled = (f"{100 * (1 - item['broadcasts_settled'] / global_ed['broadcasts_settled']):.1f}%"
+                          if local else "—")
         lines.append(f"| {item['radius']} | {item['runs']} | {item['local']} | "
                      f"{item['global_count'] if isinstance(item['radius'], int) else '—'} | "
+                     f"{item['broadcasts_settled']:.1f} | {saving_settled} | "
                      f"{item['broadcasts']:.1f} | {saving} | {item['complete']}/{item['runs']} | "
                      f"{item['score']:.1f} | {item['handoffs']:.1f} |")
-    lines += ["", f"全局 ED-CBBA 相比传统 CBBA 的平均广播减少 "
-              f"{100 * (1 - global_ed['broadcasts'] / global_cbba['broadcasts']):.1f}%。",
+    lines += ["", f"全局 ED-CBBA 相比传统 CBBA 的平均广播减少：至稳定 "
+              f"{100 * (1 - global_ed['broadcasts_settled'] / global_cbba['broadcasts_settled']):.1f}%，"
+              f"总计 {100 * (1 - global_ed['broadcasts'] / global_cbba['broadcasts']):.1f}%。",
               f"R=60 相比全局 ED-CBBA 的平均真实分数变化为 "
               f"{100 * (summary[2]['score'] / global_ed['score'] - 1):.2f}%。", ""]
     for radius in RADII:
@@ -245,8 +261,12 @@ def write_results(rows):
     fig, axes = plt.subplots(1, 3, figsize=(15, 4), constrained_layout=True)
     x = list(range(5))
     labels = ["20", "40", "60", "Global ED", "Global CBBA"]
-    axes[0].bar(x, [item["broadcasts"] for item in summary],
-                color=["#f59e0b"] * 3 + ["#2176ae", "#29465b"])
+    width = 0.4
+    axes[0].bar([i - width / 2 for i in x], [item["broadcasts_settled"] for item in summary],
+                width, color="#2176ae", label="Until settled")
+    axes[0].bar([i + width / 2 for i in x], [item["broadcasts"] for item in summary],
+                width, color="#9ca3af", label="Total (incl. idle rounds)")
+    axes[0].legend()
     axes[0].set_xticks(x, labels)
     axes[0].tick_params(axis="x", labelrotation=25)
     axes[0].set_xlabel("Auction radius R (m)")

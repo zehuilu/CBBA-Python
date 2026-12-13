@@ -136,7 +136,9 @@ rule, not a radio range. Robots participating in one auction
 are assumed to communicate directly. The experiment measures static
 replanning after failure; it does not model travel during execution or
 failure-detection delay. Broadcast counts exclude the common initial
-auction. The original two-type failure simulation remains a separate
+auction. The summary reports broadcasts both until settled and in total; global
+ED-CBBA's saving over traditional CBBA is 20.0% until settled and 72.5% in
+total. The original two-type failure simulation remains a separate
 execution-timeline example.
 
 
@@ -215,10 +217,17 @@ It runs both modes on the same generated positions and tasks (seed 7).
 | Metric | Standard CBBA | ED-CBBA |
 | --- | ---: | ---: |
 | Consensus rounds | 16 | 16 |
+| Settled round | 8 | 8 |
+| Broadcasts until settled | 80 | 60 |
 | Total broadcasts | 160 | 60 |
 | Task assignment | Same | Same |
 
-ED-CBBA sent **62.5% fewer broadcasts** in this one seeded run. Its per-round
+Up to the settled round, ED-CBBA sent **25.0% fewer broadcasts** than standard
+CBBA in this one seeded run. Counting every round, the saving appears to be
+62.5%. The difference comes from rounds 9–16: the solver keeps running until
+no robot has changed its plan for as many rounds as there are robots. In those
+idle rounds standard CBBA has all 10 robots broadcast and ED-CBBA has none, so
+the total count inflates ED-CBBA's saving. Its per-round
 broadcast counts were `[0, 10, 10, 10, 10, 9, 9, 2, 0, 0, 0, 0, 0, 0, 0, 0]`.
 Each orange cross below is one actual ED-CBBA broadcast; the lower panel
 shows the trigger frequency per consensus round.

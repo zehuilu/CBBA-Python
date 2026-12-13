@@ -97,31 +97,49 @@ def plot_trigger_distribution(solver, output):
     plt.close(fig)
 
 
-def main():
+def compare_broadcasts():
+    """Solve the seeded scenario with standard CBBA and ED-CBBA.
+
+    Broadcasts are reported both up to the settled round (the round in which
+    the last change to the allocation was shared) and in total. The total
+    also counts the idle rounds the stopping rule adds, in which standard
+    CBBA still broadcasts but ED-CBBA does not.
+    """
     with (ROOT / "config_example_03.json").open() as file:
         config = json.load(file)
     world, agents, tasks, graph = make_scenario()
-    results = []
-    for triggered in (False, True):
+    runs = {}
+    for name, triggered in (("cbba", False), ("ed_cbba", True)):
         solver = CBBA(config)
         paths, _ = solver.solve(copy.deepcopy(agents), copy.deepcopy(tasks), world,
                                 max_depth=3, time_window_flag=False,
                                 event_triggered=triggered, communication_graph=graph)
-        results.append((solver, paths))
+        runs[name] = dict(solver=solver, paths=paths,
+                          total=solver.total_broadcasts,
+                          settled=solver.broadcasts_until_settled,
+                          settled_round=solver.settled_round,
+                          rounds=solver.iterations)
+    runs["same_assignment"] = runs["cbba"]["paths"] == runs["ed_cbba"]["paths"]
+    return runs
 
-    baseline, baseline_paths = results[0]
-    event_driven, event_paths = results[1]
-    print("Same assignment:", baseline_paths == event_paths)
-    print("CBBA broadcasts:", baseline.total_broadcasts)
-    print("ED-CBBA broadcasts:", event_driven.total_broadcasts)
-    print("Reduction: {:.1f}%".format(
-        100 * (1 - event_driven.total_broadcasts / baseline.total_broadcasts)))
-    print("CBBA iterations:", baseline.iterations)
-    print("ED-CBBA iterations:", event_driven.iterations)
-    print("Broadcasts per ED-CBBA iteration:", event_driven.broadcast_history)
-    print("Task paths:", event_paths)
+
+def main():
+    result = compare_broadcasts()
+    baseline, event_driven = result["cbba"], result["ed_cbba"]
+    print("Same assignment:", result["same_assignment"])
+    for label, key in (("until settled", "settled"), ("total", "total")):
+        print(f"CBBA broadcasts ({label}):", baseline[key])
+        print(f"ED-CBBA broadcasts ({label}):", event_driven[key])
+        print("Reduction ({}): {:.1f}%".format(
+            label, 100 * (1 - event_driven[key] / baseline[key])))
+    print("CBBA settled round / iterations:",
+          baseline["settled_round"], "/", baseline["rounds"])
+    print("ED-CBBA settled round / iterations:",
+          event_driven["settled_round"], "/", event_driven["rounds"])
+    print("Broadcasts per ED-CBBA iteration:", event_driven["solver"].broadcast_history)
+    print("Task paths:", event_driven["paths"])
     output = ROOT / "doc" / "ed_cbba_trigger_distribution.png"
-    plot_trigger_distribution(event_driven, output)
+    plot_trigger_distribution(event_driven["solver"], output)
     print("Saved trigger distribution:", output)
 
 
