@@ -1,5 +1,50 @@
 # CBBA-Python: event-driven communication and failure re-auction
 
+## Experiment results at a glance
+
+The table shows selected 24-robot conditions from the main studies. Each
+comparison uses its own baseline and measurement window.
+
+| Experiment | Condition and comparison | Communication cost per run (mean) | Allocation outcome |
+| --- | --- | --- | --- |
+| [1. Homogeneous recovery](doc/homogeneous/final_report.md) | Fully compatible robots, single failure. Standard → global ED → scoped ED | **127.3 → 103.6 → 46.1** broadcasts through the report's settled endpoint. Scoping saved **55.5%** versus global ED. | All methods assigned every task. Scoped ED recovered locally in **28/30** trials. |
+| [2. Exclusive capabilities](doc/exclusive_capabilities/summary.md) | Air-only and ground-only tasks, capacity 5, 10% incumbent bid bonus. Standard → global ED → scoped ED | **130.3 → 106.6 → 50.3** settled broadcasts. Scoping saved **52.8%** versus global ED. | All methods assigned every task. Scoped ED recovered locally in **21/30** trials. |
+| [3. Shared capabilities](results/exp3_shared/baseline/trials.csv) | Air-only, ground-only and shared tasks, random single failure, full communication. Standard → global ED → scoped ED | **123.4 → 99.8 → 58.6** broadcasts through the report's settled endpoint. Scoping saved **41.3%** versus global ED. | All methods assigned every task in this 24-robot condition. Scoped ED recovered locally in **21/30** trials. |
+| [3B. Packet-loss stress test](research_log/findings/exp3b-breaking-points.md) | Barely connected graph, 30% loss. Standard → global ED → ED + refresh | **828 → 237 → 369** broadcasts under the legacy stopping rule. | Final consistency was **50/50 → 11/50 → 49/50**. |
+| [4. Disagreement-triggered repair](results/dt_ed_cbba/formal/summary.csv) | Barely connected graph, 30% loss, 100 rounds. Standard → global ED → ED + refresh → DT-ED | **11.31 → 1.20 → 3.26 → 1.38 MB** of modeled directed link-attempt traffic (decimal MB). DT saved **57.6%** versus refresh. | Valid, consistent allocations were **50/50 → 17/50 → 50/50 → 49/50**. |
+
+Experiments 1–3 use the report's common broadcast endpoint, one round after
+the last allocation-list change. Some original summaries use a different
+endpoint or pool multiple failure modes. Experiment 3B reports historical
+consistency under its legacy stopping rule. Experiment 4 checks agreement
+and allocation validity at round 100, and its byte ledger includes digests,
+requests, responses and retries. Read the savings within each row.
+
+## Experiment 4: disagreement-triggered repair
+
+The earlier experiments showed that spatial scoping can reduce the cost of
+re-auctioning and that a lost update can leave ED-CBBA robots with conflicting
+winner lists. Periodic full-state refresh gives missed updates another
+delivery opportunity. Experiment 4 tests whether exchanging compact digests
+and requesting full state after repeated disagreement can retain that
+reliability while reducing traffic. It keeps the auction global to isolate
+the communication policy.
+
+- [Experiment proposal](DT-ED-CBBA_Experiment_Proposal.md) describes the
+  hypotheses, protocol, primary matrix and proposed sensitivity studies.
+- [Run and analysis guide](DT-ED-CBBA_Runs.md) records the implementation,
+  reproduction commands, results and remaining work.
+- [Primary results](results/dt_ed_cbba/formal/summary.csv) cover 7,200 runs
+  using paired seeds across four methods, three team sizes, two topologies and
+  six loss rates.
+
+At 30% loss with 24 robots on a barely connected graph, targeted repair
+produced 49/50 valid allocations, compared with 17/50 for plain ED-CBBA and
+50/50 for periodic refresh. Targeted repair used 57.6% fewer modeled
+link-attempt bytes than refresh. At 60% loss on the same topology, its
+validity fell to 17/50 versus 45/50 for refresh. The trade-off depends on
+network conditions.
+
 This repository implements the Consensus-Based Bundle Algorithm (CBBA) for
 multi-robot task allocation. It also includes an event-driven communication
 mode based on [Sao et al., *Event Driven CBBA with Reduced Communication*
