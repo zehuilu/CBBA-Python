@@ -64,24 +64,36 @@ Current exports cover final consistency, path ownership and bid agreement, sched
 
 ## Paper statistics and figures
 
-Two scripts turn the committed formal trials into the numbers and figures of
-the DT-ED-CBBA paper. Neither reruns any trials. They need Matplotlib.
+Three scripts turn the committed formal trials into the numbers and figures of
+the DT-ED-CBBA paper. The stats and figure scripts do not rerun any trials. The
+trigger script reruns one formal trial with message tracing and stops unless the
+rerun reproduces that trial's row in `trials.csv`. They need Matplotlib.
 
 ```powershell
 python test/dt_ed_cbba_paper_stats.py     # -> results/dt_ed_cbba/formal/paper_stats.json
 python test/dt_ed_cbba_paper_figures.py   # -> results/dt_ed_cbba/formal/figures/fig{2,3,4}_*.pdf
+python test/dt_ed_cbba_trigger_figure.py  # -> results/dt_ed_cbba/formal/figures/fig_triggers.pdf
 ```
 
-Both take optional arguments `RESULTS_DIR OUT`. To write the figures straight
+All three take optional arguments `RESULTS_DIR OUT`. To write the figures straight
 into the report repository, run
-`python test/dt_ed_cbba_paper_figures.py results/dt_ed_cbba/formal ../coursework/report_2/figures`.
+`python test/dt_ed_cbba_paper_figures.py results/dt_ed_cbba/formal ../coursework/report_2/figures`,
+and the same arguments for the trigger script.
 The figure PDFs are not committed here. The paper repository keeps the rendered copies.
 
 | Figure | Contents | Parameters |
 |---|---|---|
-| Fig. 2 | Valid runs at round 100 (% of 50) against loss | Each panel is one team size (6, 12 and 24 robots before failure) and topology (minimum connected range, fully connected). All four methods are shown. |
-| Fig. 3 | Mean modeled directed link-attempt bytes (decimal MB, log scale) against loss | 24 robots, both topologies, all four methods |
-| Fig. 4 | Mean link-attempt bytes split into full state, digests, repair requests and repair responses. Each bar is labelled with its valid runs. | 24 robots, minimum connected range, 30% and 60% loss. ED, Refresh/5 and DT-ED are shown. |
+| Fig. 2 | Valid runs at round 100 (% of 50) against loss, with 95% Wilson bands | One panel per team size (6, 12 and 24 robots before failure). Solid lines show all four methods on the minimum connected range. A dashed line shows ED on the fully connected graph. The script stops if any other method is ever invalid on the fully connected graph. |
+| Fig. 3 | Mean modeled directed link-attempt bytes (decimal MB, log scale) against loss | 24 robots, one panel per topology, all four methods |
+| Fig. 4 | Mean link-attempt bytes split into state messages, digests, and repair requests with their responses. Each bar is labelled with its valid runs. | 24 robots, minimum connected range, 30% and 60% loss. ED, Refresh/5 and DT-ED are shown. |
+
+The trigger script writes `fig_triggers.pdf`, a raster of every ordinary state
+broadcast, digest round, repair request and repair response by survivor and round
+in one DT-ED run (24 robots, minimum connected range, 30% loss, seed 7), with an
+inset of rounds 1 to 12. The paper does not include it at present. All figures
+share one palette, checked for colour vision deficiency: orange for
+change-triggered state and ED, green for scheduled messages and Refresh/5, blue
+for targeted repair and DT-ED, and dark grey for standard CBBA.
 
 The split uses the byte model of the runner: ordinary state is
 `17 + 12T + 4N_s` bytes (T = 3N tasks, N_s = N - 1 survivors), a digest 33
